@@ -5,7 +5,8 @@ __pycache__/
 *.pyc
 
 # large or local data
-data/
+data/*
+!data/README.md
 cache/
 models/embeddings_cache.npz
 .~lock*

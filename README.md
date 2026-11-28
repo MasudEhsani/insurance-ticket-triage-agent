@@ -57,7 +57,7 @@ Python 3.9 or newer, Linux or macOS (Windows: see the manual setup).
 
 ```bash
 # 1. install Ollama from https://ollama.com, then:
-./setup.sh                                    # venv, packages, LLM download, data check
+bash setup.sh                                 # venv, packages, LLM download, data check
 # 2. download the dataset from Kaggle (see "Dataset") into data/
 # 3. run the agent
 source .Agent_assignement/bin/activate
@@ -85,20 +85,20 @@ The trained topic classifier is included, so **no training is needed** to run th
 ### Option A: setup script (Linux / macOS)
 
 ```bash
-chmod +x setup.sh
-./setup.sh
+bash setup.sh
 ```
 
 The script:
 1. creates the virtual environment `.Agent_assignement`;
 2. installs CPU-only PyTorch if there is no NVIDIA GPU (much smaller), then everything in `requirements.txt`;
 3. downloads the LLM (`ollama pull qwen2.5:7b`) if Ollama is installed;
-4. checks whether the dataset is in `data/`.
+4. creates `data/` if needed and checks whether the dataset is there.
 
 ### Option B: manual setup (all systems)
 
 ```bash
 python3 -m venv .Agent_assignement
+mkdir -p data                                      # folder for the Kaggle CSV
 source .Agent_assignement/bin/activate             # Windows: .Agent_assignement\Scripts\activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu   # only without an NVIDIA GPU, before the next line
 pip install -r requirements.txt

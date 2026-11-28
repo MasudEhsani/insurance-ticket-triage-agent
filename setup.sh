@@ -28,10 +28,11 @@ else
 fi
 
 echo "4/4 Checking dataset"
+mkdir -p data                            # Git does not keep empty folders
 if [ -f "$DATA" ]; then
     echo "    Dataset found"
 else
-    echo "    Missing $DATA - download it from Kaggle (see README)"
+    echo "    Missing $DATA - download it from Kaggle and put it into data/ (see README)"
 fi
 
 echo "Done. Next: source $VENV/bin/activate && python main.py --n 20"
