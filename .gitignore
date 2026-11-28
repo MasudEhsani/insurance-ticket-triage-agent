@@ -1,0 +1,13 @@
+# environments
+.Agent_assignement/
+.venv/
+__pycache__/
+*.pyc
+
+# large or local data
+data/
+cache/
+models/embeddings_cache.npz
+.~lock*
+
+# keep outputs/ (results are a deliverable)

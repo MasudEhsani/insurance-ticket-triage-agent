@@ -1,0 +1,110 @@
+
+======================================================================
+0. Run overview
+======================================================================
+date                 2026-11-28 12:27
+tickets              250
+errors               0
+llm_model            qwen2.5:7b
+embed_model          sentence-transformers/all-MiniLM-L6-v2
+topic_gap_threshold  0.07
+dataset              aa_dataset-tickets-multi-lang-5-2-50-version.csv
+
+======================================================================
+1. Agent behaviour (which tools / paths were used)
+======================================================================
+Needs more information:  11%
+Early exits (too short): 0%
+Escalated to supervisor: 0%
+LLM calls per ticket:    2.2
+
+Topic decided by:
+topic_by
+classifier                211
+classifier->llm            38
+classifier->llm_failed      1
+
+Urgency decided by:
+urgency_by
+llm          248
+llm+rules      2
+
+Next action decided by:
+router_by
+rules    249
+llm        1
+
+Topic:
+topic
+Technical / Online Access        142
+Product / Service Information     57
+Claims / Damage                   21
+Billing / Payment                 11
+Policy / Contract                 10
+Other                              9
+
+Urgency:
+urgency
+Low        82
+Medium    117
+High       51
+
+Next action:
+next_action
+Forward to technical support               123
+Send standard FAQ or self-service link      58
+Request more information from customer      27
+Create or update a claim                    20
+Forward to billing team                     11
+Forward to policy/contract service team     10
+Escalate to human supervisor                 1
+
+======================================================================
+2a. Urgency vs. dataset priority (noisy IT labels, not ground truth)
+======================================================================
+Baseline (always 'High'): 39%
+
+decided by              tickets  agreement
+ALL                         250        36%
+llm                         248        37%
+llm+rules                     2         0%
+
+Within one level: 87%  |  opposite (Low<->High): 13%
+Agent more urgent than label: 22%  |  less urgent: 42%
+
+Rows: dataset priority, columns: agent urgency
+urgency   Low  Medium  High
+priority                   
+Low        19      31     5
+Medium     35      44    18
+High       28      42    28
+
+======================================================================
+2b. Topic vs. rule topic from the dataset's type + tags (analysis/topic_rule.py)
+======================================================================
+Baseline (always 'Technical / Online Access'): 66%
+
+decided by              tickets  agreement
+ALL                         250        86%
+classifier                  211        96%
+classifier->llm              38        29%
+classifier->llm_failed        1       100%
+
+Rows: rule topic, columns: agent topic
+topic                          Policy / Contract  Claims / Damage  Billing / Payment  Technical / Online Access  Product / Service Information  Other
+rule_topic                                                                                                                                           
+Policy / Contract                              5                0                  0                          1                              0      0
+Claims / Damage                                0                8                  0                          1                              0      0
+Billing / Payment                              0                0                 10                          0                              0      0
+Technical / Online Access                      5               13                  0                        139                              5      3
+Product / Service Information                  0                0                  1                          0                             51      4
+Other                                          0                0                  0                          1                              1      2
+
+======================================================================
+3. Manual review
+======================================================================
+Using your answers in /home/masud/AGENT_ASSIGNMENT/outputs/manual_review_sample.csv (30 tickets reviewed)
+  missing_info_ok 28/30 correct  (93%)
+  topic_ok        30/30 correct  (100%)
+  urgency_ok      29/30 correct  (97%)
+  action_ok       29/30 correct  (97%)

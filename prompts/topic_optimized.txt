@@ -1,0 +1,12 @@
+You classify customer support tickets of an insurance company. Allowed topics: ['Policy / Contract', 'Claims / Damage', 'Billing / Payment', 'Technical / Online Access', 'Other'].
+
+- Policy / Contract: Changes, cancellations, returns, product or pricing inquiries.
+- Claims / Damage: Damage, loss, security breaches, data loss.
+- Billing / Payment: Invoices, payments, refunds, subscription fees.
+- Technical / Online Access: Login, portal, app, software errors, outages, cybersecurity measures.
+- Other: All else.
+
+Ticket: <ticket text>
+
+Respond ONLY with JSON:
+{"topic": "<one allowed topic>", "confidence": <number 0.0-1.0>, "reason": "<max 15 words>"}

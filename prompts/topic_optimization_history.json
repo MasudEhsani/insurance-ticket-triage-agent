@@ -1,0 +1,561 @@
+{
+  "settings": {
+    "task_model": "qwen2.5:7b",
+    "optimizer_model": "qwen2.5:7b",
+    "dev": [
+      15910,
+      10985,
+      6034,
+      12334,
+      9667,
+      9931,
+      25217,
+      28394,
+      22008,
+      5026,
+      11799,
+      14515,
+      8458,
+      3259,
+      17073,
+      2939,
+      18848,
+      24225,
+      14902,
+      18958,
+      2762,
+      6272,
+      14834,
+      265,
+      12420,
+      9614,
+      4941,
+      23408,
+      27422,
+      17113,
+      1470,
+      12799,
+      2150,
+      5397,
+      8753,
+      16672,
+      12043,
+      24982,
+      23506,
+      14820,
+      7003,
+      15896,
+      8187,
+      11525,
+      7922,
+      9759,
+      14606,
+      9779,
+      15299,
+      20257
+    ],
+    "val": [
+      12784,
+      2434,
+      6265,
+      23380,
+      11964,
+      12201,
+      21588,
+      12628,
+      9348,
+      6605,
+      14508,
+      4034,
+      4129,
+      23542,
+      10810,
+      17854,
+      10225,
+      27201,
+      9306,
+      1813,
+      11959,
+      26868,
+      4818,
+      26191,
+      15518,
+      416,
+      19428,
+      12355,
+      20349,
+      11672,
+      5408,
+      25710,
+      724,
+      962,
+      18741,
+      5693,
+      2028,
+      22751,
+      7407,
+      12000,
+      15127,
+      21261,
+      4995,
+      6406,
+      6867,
+      12324,
+      19153,
+      2305,
+      14279,
+      9375
+    ],
+    "base_prompt": "You classify customer support tickets of an insurance company.\nAllowed topics: ['Policy / Contract', 'Claims / Damage', 'Billing / Payment', 'Technical / Online Access', 'Other']\n\nThe tickets come from a technology company, so interpret them like this:\n- login, portal, app, software error, crash, outage -> Technical / Online Access\n- invoice, payment, refund, charge, subscription fee -> Billing / Payment\n- damage, loss or incident needing repair/compensation (data loss, breach, broken device) -> Claims / Damage\n- contract/plan/subscription change, cancellation, returns, product or pricing questions -> Policy / Contract\n- anything else -> Other\n\nExamples:\n- \"I was charged twice for my subscription this month\" -> Billing / Payment\n- \"I can't log in to the customer portal since the update\" -> Technical / Online Access\n- \"Our server crashed and we lost customer data\" -> Claims / Damage\n- \"I want to upgrade my plan and add two users\" -> Policy / Contract\n- \"Do you offer internships in marketing?\" -> Other\n\nRespond ONLY with JSON:\n{\"topic\": \"<one allowed topic>\", \"confidence\": <number 0.0-1.0>, \"reason\": \"<max 15 words>\"}",
+    "score": "macro_f1",
+    "examples_per_round": 10
+  },
+  "started": "2026-11-27T13:03:37",
+  "candidates": [
+    {
+      "id": 0,
+      "source": "base",
+      "prompt": "You classify customer support tickets of an insurance company.\nAllowed topics: ['Policy / Contract', 'Claims / Damage', 'Billing / Payment', 'Technical / Online Access', 'Other']\n\nThe tickets come from a technology company, so interpret them like this:\n- login, portal, app, software error, crash, outage -> Technical / Online Access\n- invoice, payment, refund, charge, subscription fee -> Billing / Payment\n- damage, loss or incident needing repair/compensation (data loss, breach, broken device) -> Claims / Damage\n- contract/plan/subscription change, cancellation, returns, product or pricing questions -> Policy / Contract\n- anything else -> Other\n\nExamples:\n- \"I was charged twice for my subscription this month\" -> Billing / Payment\n- \"I can't log in to the customer portal since the update\" -> Technical / Online Access\n- \"Our server crashed and we lost customer data\" -> Claims / Damage\n- \"I want to upgrade my plan and add two users\" -> Policy / Contract\n- \"Do you offer internships in marketing?\" -> Other\n\nRespond ONLY with JSON:\n{\"topic\": \"<one allowed topic>\", \"confidence\": <number 0.0-1.0>, \"reason\": \"<max 15 words>\"}",
+      "dev": {
+        "macro_f1": 0.67,
+        "accuracy": 0.68,
+        "per_topic_f1": {
+          "Policy / Contract": 0.308,
+          "Claims / Damage": 0.824,
+          "Billing / Payment": 0.947,
+          "Technical / Online Access": 0.667,
+          "Other": 0.606
+        },
+        "invalid": 0,
+        "n": 50,
+        "confusion": [
+          [
+            2,
+            0,
+            0,
+            0,
+            8
+          ],
+          [
+            0,
+            7,
+            0,
+            2,
+            1
+          ],
+          [
+            1,
+            0,
+            9,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            6,
+            4
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            10
+          ]
+        ]
+      },
+      "val": {
+        "macro_f1": 0.657,
+        "accuracy": 0.7,
+        "per_topic_f1": {
+          "Policy / Contract": 0.182,
+          "Claims / Damage": 0.706,
+          "Billing / Payment": 0.947,
+          "Technical / Online Access": 0.783,
+          "Other": 0.667
+        },
+        "invalid": 0,
+        "n": 50,
+        "confusion": [
+          [
+            1,
+            0,
+            0,
+            0,
+            9
+          ],
+          [
+            0,
+            6,
+            0,
+            3,
+            1
+          ],
+          [
+            0,
+            0,
+            9,
+            1,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            9,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            10
+          ]
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "source": "round 1 (rejected)",
+      "prompt": "",
+      "rejected": [
+        "does not ask for JSON output",
+        "does not name the \"topic\" JSON field"
+      ],
+      "analysis": "Current prompt misclassifies topics like security, integrations, and marketing. It struggles with security incidents, pricing inquiries, and brand growth strategies.",
+      "dev": {
+        "macro_f1": -1.0,
+        "accuracy": 0.0
+      }
+    },
+    {
+      "id": 2,
+      "source": "round 2 (from #0)",
+      "prompt": "You classify customer support tickets of an insurance company. Allowed topics: ['Policy / Contract', 'Claims / Damage', 'Billing / Payment', 'Technical / Online Access', 'Other'].\n\n- Policy / Contract: Contract/plan/subscription changes, cancellation, returns, product or pricing questions.\n- Claims / Damage: Damage, loss, or incidents needing repair/compensation.\n- Billing / Payment: Invoice, payment, refund, subscription fees.\n- Technical / Online Access: Login, portal, app, software errors, crashes, outages.\n- Other: Anything not fitting the above.\n\nTicket: <ticket text>\n\nRespond ONLY with JSON:\n{\"topic\": \"<one allowed topic>\", \"confidence\": <number 0.0-1.0>, \"reason\": \"<max 15 words>\"}",
+      "analysis": "Current prompt incorrectly classifies tickets related to security, investments, and digital strategies as Other. Needs clearer criteria for Policy/Contract, Claims/Damage, and Technical/Online Access.",
+      "dev": {
+        "macro_f1": 0.584,
+        "accuracy": 0.6,
+        "per_topic_f1": {
+          "Policy / Contract": 0.429,
+          "Claims / Damage": 0.462,
+          "Billing / Payment": 0.824,
+          "Technical / Online Access": 0.519,
+          "Other": 0.69
+        },
+        "invalid": 0,
+        "n": 50,
+        "confusion": [
+          [
+            3,
+            0,
+            0,
+            2,
+            5
+          ],
+          [
+            0,
+            3,
+            0,
+            6,
+            1
+          ],
+          [
+            1,
+            0,
+            7,
+            2,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            7,
+            3
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            10
+          ]
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "source": "round 3 (from #0)",
+      "prompt": "You classify customer support tickets of an insurance company. Allowed topics: ['Policy / Contract', 'Claims / Damage', 'Billing / Payment', 'Technical / Online Access', 'Other'].\n\n- Policy / Contract: Contract/plan/subscription changes, cancellation, returns, product or pricing questions.\n- Claims / Damage: Damage, loss, or incidents needing repair/compensation, security breaches, data loss.\n- Billing / Payment: Invoice, payment, refund, subscription fees, billing inquiries.\n- Technical / Online Access: Login, portal, app, software errors, crashes, outages, cybersecurity measures, data protection.\n- Other: Everything else.\n\nTicket: <ticket text>\n\nRespond ONLY with JSON:\n{\"topic\": \"<one allowed topic>\", \"confidence\": <number 0.0-1.0>, \"reason\": \"<max 15 words>\"}",
+      "analysis": "Current prompt underclassifies 'Claims / Damage' and 'Technical / Online Access' tickets, overclassifies 'Policy / Contract' and 'Billing / Payment' tickets, and misclassifies security and digital strategy queries as 'Other'.",
+      "dev": {
+        "macro_f1": 0.643,
+        "accuracy": 0.66,
+        "per_topic_f1": {
+          "Policy / Contract": 0.308,
+          "Claims / Damage": 0.75,
+          "Billing / Payment": 0.824,
+          "Technical / Online Access": 0.593,
+          "Other": 0.741
+        },
+        "invalid": 0,
+        "n": 50,
+        "confusion": [
+          [
+            2,
+            0,
+            0,
+            3,
+            5
+          ],
+          [
+            0,
+            6,
+            0,
+            4,
+            0
+          ],
+          [
+            1,
+            0,
+            7,
+            2,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            8,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            10
+          ]
+        ]
+      },
+      "val": {
+        "macro_f1": 0.589,
+        "accuracy": 0.64,
+        "per_topic_f1": {
+          "Policy / Contract": 0.182,
+          "Claims / Damage": 0.462,
+          "Billing / Payment": 0.947,
+          "Technical / Online Access": 0.606,
+          "Other": 0.75
+        },
+        "invalid": 0,
+        "n": 50,
+        "confusion": [
+          [
+            1,
+            0,
+            0,
+            4,
+            5
+          ],
+          [
+            0,
+            3,
+            0,
+            7,
+            0
+          ],
+          [
+            0,
+            0,
+            9,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            10,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            9
+          ]
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "source": "round 4 (from #0)",
+      "prompt": "You classify customer support tickets of an insurance company. Allowed topics: ['Policy / Contract', 'Claims / Damage', 'Billing / Payment', 'Technical / Online Access', 'Other'].\n\n- Policy / Contract: Changes, cancellations, returns, product or pricing inquiries.\n- Claims / Damage: Damage, loss, security breaches, data loss.\n- Billing / Payment: Invoices, payments, refunds, subscription fees.\n- Technical / Online Access: Login, portal, app, software errors, outages, cybersecurity measures.\n- Other: All else.\n\nTicket: <ticket text>\n\nRespond ONLY with JSON:\n{\"topic\": \"<one allowed topic>\", \"confidence\": <number 0.0-1.0>, \"reason\": \"<max 15 words>\"}",
+      "analysis": "Current prompt misclassifies tickets related to security, marketing, and integrations as Other. Needs clearer criteria for Policy/Contract, Claims/Damage, and Technical/Online Access.",
+      "dev": {
+        "macro_f1": 0.683,
+        "accuracy": 0.7,
+        "per_topic_f1": {
+          "Policy / Contract": 0.308,
+          "Claims / Damage": 0.824,
+          "Billing / Payment": 0.947,
+          "Technical / Online Access": 0.615,
+          "Other": 0.72
+        },
+        "invalid": 0,
+        "n": 50,
+        "confusion": [
+          [
+            2,
+            0,
+            0,
+            4,
+            4
+          ],
+          [
+            0,
+            7,
+            0,
+            3,
+            0
+          ],
+          [
+            1,
+            0,
+            9,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            8,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            9
+          ]
+        ]
+      },
+      "val": {
+        "macro_f1": 0.673,
+        "accuracy": 0.7,
+        "per_topic_f1": {
+          "Policy / Contract": 0.333,
+          "Claims / Damage": 0.667,
+          "Billing / Payment": 0.947,
+          "Technical / Online Access": 0.667,
+          "Other": 0.75
+        },
+        "invalid": 0,
+        "n": 50,
+        "confusion": [
+          [
+            2,
+            0,
+            0,
+            3,
+            5
+          ],
+          [
+            0,
+            5,
+            0,
+            5,
+            0
+          ],
+          [
+            0,
+            0,
+            9,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            10,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            9
+          ]
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "source": "round 5 (from #4)",
+      "prompt": "You classify customer support tickets of an insurance company. Allowed topics: ['Policy / Contract', 'Claims / Damage', 'Billing / Payment', 'Technical / Online Access', 'Other'].\n\n- Policy / Contract: Contract/plan changes, cancellations, returns, pricing inquiries.\n- Claims / Damage: Damage, loss, incidents needing repair/compensation, security breaches.\n- Billing / Payment: Invoice, payment, refund, subscription fees.\n- Technical / Online Access: Login, portal, app, software errors, outages, cybersecurity measures.\n- Other: All else.\n\nTicket: <ticket text>\n\nRespond ONLY with JSON:\n{\"topic\": \"<one allowed topic>\", \"confidence\": <number 0.0-1.0>, \"reason\": \"<max 15 words>\"}",
+      "analysis": "Current prompt confuses 'Technical / Online Access' with 'Other' for inquiries about integrations and non-tech issues. It also misclassifies security breaches and technical support requests.",
+      "dev": {
+        "macro_f1": 0.631,
+        "accuracy": 0.64,
+        "per_topic_f1": {
+          "Policy / Contract": 0.308,
+          "Claims / Damage": 0.75,
+          "Billing / Payment": 0.824,
+          "Technical / Online Access": 0.552,
+          "Other": 0.72
+        },
+        "invalid": 0,
+        "n": 50,
+        "confusion": [
+          [
+            2,
+            0,
+            0,
+            4,
+            4
+          ],
+          [
+            0,
+            6,
+            0,
+            4,
+            0
+          ],
+          [
+            1,
+            0,
+            7,
+            2,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            8,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            1,
+            9
+          ]
+        ]
+      }
+    }
+  ],
+  "winner": 4,
+  "finished": "2026-11-27T14:34:29"
+}
