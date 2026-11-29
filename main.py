@@ -3,6 +3,9 @@
 #
 #   python main.py                 # default: 300 tickets, show 5 examples
 #   python main.py --n 20 --show 3 # quick test
+#
+# Writes outputs/test_<n>_<mode>_triage_results.csv and .json (n = number of tickets,
+# mode = embedding or classifier), so runs never overwrite each other.
 
 import argparse
 import json
@@ -110,9 +113,9 @@ def main():
     # 3) save results (CSV for Excel, JSON for programs)
     config.OUTPUT_DIR.mkdir(exist_ok=True)
     df = pd.DataFrame(results)
-    csv_path = config.OUTPUT_DIR / "triage_results.csv"
+    csv_path = config.run_file("triage_results.csv", len(df))   # e.g. test_250_embedding_triage_results.csv
     df.to_csv(csv_path, index=False)
-    with open(config.OUTPUT_DIR / "triage_results.json", "w", encoding="utf-8") as f:
+    with open(config.run_file("triage_results.json", len(df)), "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
 
     # 4) summary + examples
@@ -121,6 +124,7 @@ def main():
 
     print(f"\nTime: {elapsed:.0f} s total, {elapsed / len(df):.1f} s per ticket")
     print(f"Saved {len(df)} results to {csv_path} (+ .json)")
+    print(f"Evaluate this run with:  python evaluate.py --n {len(df)} --mode {config.run_mode()}")
 
 
 if __name__ == "__main__":

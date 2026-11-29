@@ -6,7 +6,7 @@
 #                      of each topic using sentence embeddings (zero-shot)
 #   llm_topic()        slow (~seconds): LLM with the prompt in prompts/topic_*.txt,
 #                      optionally limited to the top two candidates of a fast method
-# (The trained topic classifier is an extra: extras/ml/topic_model.py.)
+#   (The trained topic classifier is an extra: extras/ml/topic_model.py.)
 #
 # Quick test (from the main project folder):
 #   python -m ticket_agent.tools.topic

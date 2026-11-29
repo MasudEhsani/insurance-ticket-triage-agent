@@ -17,7 +17,7 @@ Decide if a customer ticket contains ENOUGH information for the support team to 
 A ticket is INCOMPLETE only if at least one of these is true:
 - it is unclear what the problem or request is
 - it is impossible to tell which product, service or system it is about, AND that matters for acting
-- the text is cut off or too vague to act on (e.g. "Our system", "Need help")
+- the text is cut off or too vague to act on (e.g. it is only wrriten as "Our system", "Need help" without specific product named)
 
 A ticket is COMPLETE if a support agent could reasonably start working on it,
 even if some details (like a policy or account number) are missing.

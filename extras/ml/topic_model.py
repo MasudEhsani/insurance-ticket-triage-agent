@@ -49,3 +49,41 @@ def training_overlap(ticket_ids) -> int:
         return 0
     trained = set(bundle.get("trained_ids", []))
     return sum(1 for i in ticket_ids if int(i) in trained)
+
+
+def separation_check(ticket_ids) -> dict:
+    """Were these tickets, or paraphrases of them, used to train the classifier?
+
+    exact       : tickets that are themselves in the training data (should be 0)
+    paraphrases : tickets with a training ticket of TF-IDF cosine >= DUPLICATE_SIMILARITY,
+                  the same threshold that groups paraphrases for the splits (should be 0)
+    max_similarity : similarity to the closest training ticket, highest over all tickets
+    """
+    bundle = _load()
+    if bundle is None:
+        return {"available": False}
+    import numpy as np
+    import config
+    from analysis.duplicates import DUPLICATE_SIMILARITY, tfidf_features
+    from ticket_agent.data_clean_load import load_tickets
+
+    ids = [int(i) for i in ticket_ids]
+    trained = set(int(i) for i in bundle.get("trained_ids", []))
+    everything = load_tickets(config.DATA_PATH, config.LANGUAGE, n=10**9,
+                              seed=config.RANDOM_SEED, stratify=False).reset_index(drop=True)
+    row = {int(t): i for i, t in enumerate(everything["ticket_id"])}
+    X = tfidf_features(everything["text"].tolist())
+    checked = [i for i in ids if i in row]
+    train_rows = [row[i] for i in trained if i in row]
+    sims = np.asarray((X[[row[i] for i in checked]] @ X[train_rows].T).max(axis=1).todense()).ravel()
+    return {
+        "available": True,
+        "tickets": len(checked),
+        "training_tickets": len(train_rows),
+        "exact": sum(1 for i in checked if i in trained),
+        "paraphrases": int((sims >= DUPLICATE_SIMILARITY).sum()),
+        "threshold": DUPLICATE_SIMILARITY,
+        "median_similarity": round(float(np.median(sims)), 2) if len(sims) else None,
+        # rounded DOWN, so 0.4996 shows as 0.499 and not as a misleading 0.5
+        "max_similarity": float(np.floor(sims.max() * 1000) / 1000) if len(sims) else None,
+    }

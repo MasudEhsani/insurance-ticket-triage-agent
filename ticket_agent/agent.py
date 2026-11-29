@@ -1,7 +1,7 @@
 # ticket_agent/agent.py
-# The agent (orchestrator): calls the tools in order and decides what to do
-# next based on their results. It records every step in a "trace", so each
-# decision can be explained afterwards.
+# The agent calls the tools in order and decides what to do
+# next based on their results. It records every step in a "trace".
+# 
 #
 #   1. missing info?  --too short-->  stop early, ask questions
 #   2. topic: fast first guess (trained classifier, or embeddings)
@@ -10,7 +10,7 @@
 #   4. router: business rules on top of the model outputs; LLM only for
 #      "Other" tickets with Medium/High urgency --> next action
 #
-# All four tools are active.
+
 
 from dataclasses import asdict, dataclass, field
 

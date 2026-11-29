@@ -1,0 +1,115 @@
+
+======================================================================
+0. Run overview
+======================================================================
+date                 2026-11-28 17:04
+tickets              250
+errors               0
+llm_model            qwen2.5:7b
+embed_model          sentence-transformers/all-MiniLM-L6-v2
+topic_gap_threshold  0.07
+dataset              aa_dataset-tickets-multi-lang-5-2-50-version.csv
+
+======================================================================
+0b. Separation from classifier training
+======================================================================
+0 of 250 evaluated tickets were used to train the classifier (15,010 training tickets).
+0 of 250 have a paraphrase in the training data (TF-IDF cosine >= 0.5); similarity to the closest training ticket: median 0.28, highest 0.499.
+Held-out ticket ids: models/topic_splits.json (eval_sample, test, dev, val); training ids: trained_ids in models/topic_clf.joblib.
+
+======================================================================
+1. Agent behaviour (which tools / paths were used)
+======================================================================
+Needs more information:  11%
+Early exits (too short): 0%
+Escalated to supervisor: 6%
+LLM calls per ticket:    2.5
+
+Topic decided by:
+topic_by
+embedding                150
+embedding->llm            99
+embedding->llm_failed      1
+
+Urgency decided by:
+urgency_by
+llm          248
+llm+rules      2
+
+Next action decided by:
+router_by
+rules    229
+llm       21
+
+Topic:
+topic
+Technical / Online Access        109
+Product / Service Information     70
+Other                             38
+Claims / Damage                   21
+Policy / Contract                  7
+Billing / Payment                  5
+
+Urgency:
+urgency
+Low        82
+Medium    117
+High       51
+
+Next action:
+next_action
+Forward to technical support               105
+Send standard FAQ or self-service link      73
+Request more information from customer      27
+Create or update a claim                    18
+Escalate to human supervisor                16
+Forward to policy/contract service team      6
+Forward to billing team                      5
+
+======================================================================
+2a. Urgency vs. dataset priority (noisy IT labels, not ground truth)
+======================================================================
+Baseline (always 'High'): 39%
+
+decided by              tickets  agreement
+ALL                         250        36%
+llm                         248        37%
+llm+rules                     2         0%
+
+Within one level: 87%  |  opposite (Low<->High): 13%
+Agent more urgent than label: 22%  |  less urgent: 42%
+
+Rows: dataset priority, columns: agent urgency
+urgency   Low  Medium  High
+priority                   
+Low        19      31     5
+Medium     35      44    18
+High       28      42    28
+
+======================================================================
+2b. Topic vs. rule topic from the dataset's type + tags (analysis/topic_rule.py)
+======================================================================
+Baseline (always 'Technical / Online Access'): 66%
+
+decided by              tickets  agreement
+ALL                         250        70%
+embedding                   150        76%
+embedding->llm               99        61%
+embedding->llm_failed         1         0%
+
+Rows: rule topic, columns: agent topic
+topic                          Policy / Contract  Claims / Damage  Billing / Payment  Technical / Online Access  Product / Service Information  Other
+rule_topic                                                                                                                                           
+Policy / Contract                              2                0                  0                          0                              4      0
+Claims / Damage                                0                7                  0                          2                              0      0
+Billing / Payment                              2                0                  5                          0                              3      0
+Technical / Online Access                      3               14                  0                        106                             13     29
+Product / Service Information                  0                0                  0                          1                             50      5
+Other                                          0                0                  0                          0                              0      4
+
+======================================================================
+3. Manual review
+======================================================================
+Saved 30 random tickets to /home/masud/AGENT_ASSIGNMENT/outputs/test_250_manual_review_sample.csv
+Fill missing_info_ok / topic_ok / urgency_ok / action_ok with y/n (or ✓/✗), then run evaluate.py --n 250 again:
+your answers will be kept and shown in the PDF report.

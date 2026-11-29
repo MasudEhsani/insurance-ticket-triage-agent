@@ -15,6 +15,21 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent
 DATA_PATH = PROJECT_ROOT / "data" / "aa_dataset-tickets-multi-lang-5-2-50-version.csv"
 OUTPUT_DIR = PROJECT_ROOT / "outputs"
+# Every run's files get a prefix with its number of tickets and its topic method,
+# e.g. outputs/test_250_embedding_triage_results.csv, so runs never overwrite each other.
+RUN_PREFIX = "test_{n}_{mode}_"
+
+
+def run_mode() -> str:
+    """Short name of the topic method used in file names: "embedding" or "classifier"."""
+    return "classifier" if TOPIC_MODE == "classifier" else "embedding"
+
+
+def run_file(name: str, n: int, mode: str = None) -> Path:
+    """Output file of a run, e.g. outputs/test_250_classifier_triage_results.csv."""
+    return OUTPUT_DIR / (RUN_PREFIX.format(n=n, mode=mode or run_mode()) + name)
+
+
 PROMPTS_DIR = PROJECT_ROOT / "prompts"
 
 # --- Data selection ----------------------------------------------------------
@@ -61,7 +76,7 @@ CONFIDENCE_THRESHOLD = 0.6   # router: high urgency + topic confidence below thi
 #   "classifier"  EXTRA  trained topic classifier (extras/ml, models/topic_clf.joblib);
 #                        falls back to "embeddings" if the model file is missing
 #   "embeddings"  CORE   zero-shot similarity to topic descriptions (no training)
-TOPIC_MODE = "classifier"
+TOPIC_MODE = "embeddings"
 TOPIC_CLF_PATH = PROJECT_ROOT / "models" / "topic_clf.joblib"
 TOPIC_CLF_CONFIDENCE = 0.70        # classifier probability needed to skip the LLM
 # Embeddings: if the gap between the best and second-best score is at least this,

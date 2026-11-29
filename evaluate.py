@@ -1,18 +1,20 @@
 # evaluate.py
 # Evaluate the agent's output (outputs/triage_results.csv) - run AFTER main.py.
-#
-# There are no insurance ground-truth labels, so this is a sanity check, not a
-# final score. It looks at three things:
+# It looks at three things:
 #   1) agent behaviour: which paths/tools were used, how often it escalates, etc.
-#   2) agreement with the dataset's own labels (IT labels, noisy!):
-#        urgency vs. priority, topic vs. queue mapped to our topics
+#   2) agreement with the dataset's own labels (IT labels, noisy!)
 #   3) a manual review sample (30 tickets you check by hand)
 #
-# Run from the main project folder:   python evaluate.py
-# Writes:  outputs/evaluation_report.pdf   (charts + tables)
-#          outputs/evaluation_report.txt   (same numbers as text)
-#          outputs/manual_review_sample.csv (kept if you already filled it in)
+# Run from the main project folder:
+#   python evaluate.py                          # the newest run in outputs/
+#   python evaluate.py --n 250 --mode embedding # outputs/test_250_embedding_triage_results.csv
+# Writes (same prefix as the run, e.g. test_250_embedding_):
+#   outputs/test_<n>_<mode>_evaluation_report.pdf    (charts + tables)
+#   outputs/test_<n>_<mode>_evaluation_report.txt    (same numbers as text)
+#   outputs/test_<n>_<mode>_manual_review_sample.csv (kept if you already filled it in)
 
+import argparse
+import re
 from datetime import datetime
 
 import pandas as pd
@@ -68,8 +70,25 @@ def print_rows(rows):
         out(f"{name:22} {n:8d} {acc:10.0%}")
 
 
-def load_results() -> pd.DataFrame:
-    res = pd.read_csv(config.OUTPUT_DIR / "triage_results.csv")
+def pick_run(n=None, mode=None):
+    """(tickets, topic method) of the run to evaluate: from --n/--mode, else the newest run."""
+    pattern = re.compile("^" + re.escape(config.RUN_PREFIX)
+                         .replace(r"\{n\}", r"(?P<n>\d+)").replace(r"\{mode\}", r"(?P<mode>[a-z]+)")
+                         + r"triage_results\.csv$")
+    runs = []
+    for f in (config.OUTPUT_DIR.glob("*triage_results.csv") if config.OUTPUT_DIR.exists() else []):
+        m = pattern.match(f.name)
+        if m and (n is None or int(m["n"]) == n) and (mode is None or m["mode"] == mode):
+            runs.append((f.stat().st_mtime, int(m["n"]), m["mode"]))
+    if not runs:
+        wanted = config.run_file("triage_results.csv", n or "<n>", mode).name
+        raise SystemExit(f"No run found in outputs/ ({wanted}) - run main.py first")
+    _, n, mode = max(runs)                               # newest matching run
+    return n, mode
+
+
+def load_results(n: int, mode: str) -> pd.DataFrame:
+    res = pd.read_csv(config.run_file("triage_results.csv", n, mode))
     raw = pd.read_csv(config.DATA_PATH)
     rows = raw.loc[res["ticket_id"]].reset_index(drop=True)
     df = pd.concat([res.reset_index(drop=True), rows[["queue", "priority", "type"]]], axis=1)
@@ -80,9 +99,34 @@ def load_results() -> pd.DataFrame:
     return df
 
 
-def manual_review(df: pd.DataFrame) -> dict:
+def separation(df: pd.DataFrame) -> dict:
+    """Proof that the evaluated tickets were not used to train the topic classifier."""
+    try:
+        from extras.ml.topic_model import separation_check
+        c = separation_check(df["ticket_id"])
+    except Exception as e:                               # never let this stop the report
+        c = {"available": False, "error": str(e)}
+    if not c.get("available"):
+        c["lines"] = ["No trained topic classifier found - nothing to check."
+                      + (f" ({c['error']})" if c.get("error") else "")]
+        return c
+    c["lines"] = [
+        f"{c['exact']} of {c['tickets']} evaluated tickets were used to train the classifier "
+        f"({c['training_tickets']:,} training tickets).",
+        f"{c['paraphrases']} of {c['tickets']} have a paraphrase in the training data "
+        f"(TF-IDF cosine >= {c['threshold']}); similarity to the closest training ticket: "
+        f"median {c['median_similarity']}, highest {c['max_similarity']}.",
+        "Held-out ticket ids: models/topic_splits.json (eval_sample, test, dev, val); "
+        "training ids: trained_ids in models/topic_clf.joblib.",
+    ]
+    if c["exact"] or c["paraphrases"]:
+        c["lines"].append("WARNING: classifier results on these tickets are optimistic.")
+    return c
+
+
+def manual_review(df: pd.DataFrame, n: int, mode: str) -> dict:
     """Create the review sample, or read it if you already filled it in."""
-    path = config.OUTPUT_DIR / "manual_review_sample.csv"
+    path = config.run_file("manual_review_sample.csv", n, mode)
     if path.exists():
         existing = pd.read_csv(path, dtype=str).fillna("")
         for col in REVIEW_COLS:                          # older sheets may lack a column
@@ -110,7 +154,15 @@ def manual_review(df: pd.DataFrame) -> dict:
 
 
 def main():
-    df = load_results()
+    parser = argparse.ArgumentParser(description="Evaluate a run of main.py")
+    parser.add_argument("--n", type=int, default=None,
+                        help="number of tickets of the run (default: newest run)")
+    parser.add_argument("--mode", choices=["embedding", "classifier"], default=None,
+                        help="topic method of the run (default: newest run)")
+    args = parser.parse_args()
+    run_n, run_m = pick_run(args.n, args.mode)
+    print(f"Evaluating {config.run_file('triage_results.csv', run_n, run_m).name}")
+    df = load_results(run_n, run_m)
     errors = int(df["error"].notna().sum()) if "error" in df.columns else 0
     if errors:
         df = df[df["error"].isna()]
@@ -126,6 +178,12 @@ def main():
     section("0. Run overview")
     for k, v in r["meta"].items():
         out(f"{k:20} {v}")
+
+    # -----------------------------------------------------------------------
+    section("0b. Separation from classifier training")
+    r["separation"] = separation(df)
+    for line in r["separation"]["lines"]:
+        out(line)
 
     # -----------------------------------------------------------------------
     section("1. Agent behaviour (which tools / paths were used)")
@@ -198,23 +256,23 @@ def main():
 
     # -----------------------------------------------------------------------
     section("3. Manual review")
-    mr = r["manual"] = manual_review(df)
+    mr = r["manual"] = manual_review(df, run_n, run_m)
     if mr["status"] == "filled":
         out(f"Using your answers in {mr['path']} ({mr['rows']} tickets reviewed)")
         for col, (yes, n) in mr["scores"].items():
             out(f"  {col:15} {yes}/{n} correct" + (f"  ({yes / n:.0%})" if n else ""))
     else:
         out(f"Saved {mr['rows']} random tickets to {mr['path']}")
-        out("Fill " + " / ".join(REVIEW_COLS) + " with y/n (or ✓/✗), then run evaluate.py again:")
+        out("Fill " + " / ".join(REVIEW_COLS) + f" with y/n (or ✓/✗), then run evaluate.py --n {run_n} --mode {run_m} again:")
         out("your answers will be kept and shown in the PDF report.")
 
     r["examples"] = df.sample(n=min(5, len(df)), random_state=7)[
         ["ticket_id", "full_text", "topic", "urgency", "next_action", "notes", "trace"]]
 
     # -----------------------------------------------------------------------
-    txt_path = config.OUTPUT_DIR / "evaluation_report.txt"
+    txt_path = config.run_file("evaluation_report.txt", run_n, run_m)
     txt_path.write_text("\n".join(lines), encoding="utf-8")
-    pdf_path = build_pdf(r, config.OUTPUT_DIR / "evaluation_report.pdf")
+    pdf_path = build_pdf(r, config.run_file("evaluation_report.pdf", run_n, run_m))
     print(f"\nReports saved to:\n  {pdf_path}\n  {txt_path}")
 
 

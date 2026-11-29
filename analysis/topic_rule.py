@@ -78,8 +78,9 @@ def main():
     print(pd.crosstab(t["type"], t["rule_topic"]).to_string())
 
     # compare with the manual review, if one exists
-    for path in [config.PROJECT_ROOT / "outputs_300" / "manual_review_sample.csv",
-                 config.OUTPUT_DIR / "manual_review_sample.csv"]:
+    reviews = sorted(config.OUTPUT_DIR.glob("*manual_review_sample.csv"),
+                     key=lambda f: f.stat().st_mtime, reverse=True)   # newest first
+    for path in reviews:
         if not path.exists():
             continue
         review = pd.read_csv(path, dtype=str).fillna("")
@@ -87,7 +88,7 @@ def main():
             continue
         review["ticket_id"] = review["ticket_id"].astype(int)
         review = review.merge(t[["ticket_id", "rule_topic"]], on="ticket_id")
-        ok = review["topic_ok"].str.strip().str[:1].isin(["✓", "y", "Y"])
+        ok = review["topic_ok"].str.strip().str[:1].isin(["✓", "✔", "y", "Y", "j", "1"])
         agree = (review.loc[ok, "rule_topic"] == review.loc[ok, "topic"]).sum()
         print(f"\nManual review ({path.name}): rule agrees with {agree} of {int(ok.sum())} "
               f"topics marked correct; for the {int((~ok).sum())} marked wrong the rule says "

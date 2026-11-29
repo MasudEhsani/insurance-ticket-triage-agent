@@ -15,10 +15,10 @@ It combines a local LLM ([Ollama](https://ollama.com), `qwen2.5:7b`), a trained 
 
 | What | Where |
 |---|---|
-| **Triage results (250 tickets)** | `outputs/triage_results.csv` and `outputs/triage_results.json` |
+| **Triage results, 250 tickets, two runs** | `outputs/test_250_embedding_triage_results.csv` (default method) and `outputs/test_250_classifier_triage_results.csv`, each also as `.json` |
 | **Technical document (A–F, 4 pages)** | `docs/technical_report.pdf` (Markdown: `docs/technical_report.md`) |
-| Evaluation report of the run | `outputs/evaluation_report.pdf` (text version: `outputs/evaluation_report.txt`) |
-| Manual review of 30 tickets | `outputs/manual_review_sample.csv` |
+| Evaluation reports | `outputs/test_250_<embedding or classifier>_evaluation_report.pdf` (text version: `.txt`) |
+| Manual reviews (the same 30 tickets in both runs) | `outputs/test_250_<embedding or classifier>_manual_review_sample.csv` |
 | Data and ML analysis (which labels can be learned, the topic classifier) | `outputs/ml_analysis_report.pdf` |
 | Trained topic classifier (ready to use) | `models/topic_clf.joblib` |
 
@@ -63,11 +63,11 @@ bash setup.sh                                 # venv, packages, LLM download, da
 source .Agent_assignement/bin/activate
 python -m ticket_agent.llm                    # check: Ollama is running and answers
 python main.py --n 20 --show 5                # quick test on 20 tickets
-python main.py --n 250                        # the delivered run (about 2 hours on CPU)
-python evaluate.py                            # evaluation report (PDF)
+python main.py --n 250                        # the delivered run (about 1.5–2 hours on CPU)
+python evaluate.py                            # evaluation report of the newest run (PDF)
 ```
 
-The trained topic classifier is included, so **no training is needed** to run the agent.
+**No training is needed.** The default topic method (embeddings) needs no training, and the trained topic classifier is included for the alternative method.
 
 **Always run every command from the main project folder.** The scripts in subfolders are started as modules (`python -m analysis.explore_data`), not as files.
 
@@ -134,10 +134,11 @@ All settings are in **`config.py`**. No environment variables or API keys are ne
 |---|---|---|
 | `DATA_PATH` | `data/aa_dataset-...-5-2-50-version.csv` | dataset file (can also be given with `--input`) |
 | `SAMPLE_SIZE` | `300` | tickets per run (can also be given with `--n`) |
+| `RUN_PREFIX` | `"test_{n}_{mode}_"` | prefix of a run's output files; `{n}` = number of tickets, `{mode}` = `embedding` or `classifier` |
 | `LANGUAGE`, `RANDOM_SEED` | `"en"`, `42` | English tickets only; same seed → same sample |
 | `LLM_MODEL` | `"qwen2.5:7b"` | Ollama model; on a weak laptop e.g. `"qwen2.5:1.5b"` |
 | `EMBED_MODEL` | `all-MiniLM-L6-v2` | sentence-embedding model (downloaded automatically on first use) |
-| `TOPIC_MODE` | `"classifier"` | `"classifier"` = trained model `models/topic_clf.joblib`; `"embeddings"` = zero-shot, no training |
+| `TOPIC_MODE` | `"embeddings"` | `"embeddings"` = zero-shot similarity to topic descriptions, no training; `"classifier"` = the trained model `models/topic_clf.joblib` |
 | `TOPIC_CLF_CONFIDENCE` | `0.70` | classifier probability needed to skip the LLM |
 | `TOPIC_PROMPT` | `"base"` | `"optimized"` uses `prompts/topic_optimized.txt` (see extras) |
 | `URGENCY_SAFETY_NET` | `True` | keywords may raise urgency, never lower it |
@@ -161,9 +162,11 @@ The run:
 2. filters English tickets, cleans them, and draws a sample stratified by queue (section 6);
 3. runs the agent on each ticket, with a progress bar;
 4. prints a summary and examples;
-5. writes `outputs/triage_results.csv` and `.json`.
+5. writes `outputs/test_<n>_<mode>_triage_results.csv` and `.json`. Here `<n>` is the number of tickets and `<mode>` is the topic method (`embedding` or `classifier`).
 
-**Runtime:** on a CPU, an LLM call takes about 12 s and the agent makes about 2.2 calls per ticket, so 250 tickets take about 2 hours. A GPU is much faster. If a run is interrupted, start it again: the cached answers make the finished tickets instant.
+Each run gets its own files, so a quick test (`test_10_embedding_...`) never overwrites the delivered runs (`test_250_..._`). The prefix is set by `RUN_PREFIX` in `config.py`.
+
+**Runtime:** on a CPU, an LLM call takes about 12 s, and the agent makes 2.2–2.5 calls per ticket. The two delivered runs took about 20 s (embeddings) and 30 s (classifier) per ticket; the embedding run came second and reused cached LLM answers, so these times are not directly comparable. A GPU is much faster. If a run is interrupted, start it again: the cached answers make the finished tickets instant.
 
 ### Output columns
 
@@ -179,9 +182,14 @@ The run:
 
 ---
 
-## 4. Topic classifier: use the trained model or retrain it
+## 4. Topic method: embeddings (default) or the trained classifier
 
-**Use the included model (default).** `models/topic_clf.joblib` is included and `TOPIC_MODE = "classifier"` loads it automatically. Nothing else is needed.
+Both methods give a cheap first guess for the topic; when it is unsure, the LLM chooses between the top two topics.
+
+- **Embeddings (default, `TOPIC_MODE = "embeddings"`):** compare the ticket with a short description of each topic. They need no training.
+- **Classifier (`TOPIC_MODE = "classifier"`):** TF-IDF + logistic regression, trained on the topics derived from the dataset. `models/topic_clf.joblib` is included, so switching it on needs nothing else.
+
+On the same 250 tickets, both methods scored the same in the manual review (topic 28/30). The classifier decides more topics without the LLM (84% vs. 60%).
 
 **Retrain it** (about 4 minutes on CPU, no LLM calls):
 
@@ -196,7 +204,11 @@ Retrain after changing the topic list in `config.py`, or if the saved model does
 
 **How training is kept honest.**
 - 72% of the tickets have a near-paraphrase. Paraphrase groups are never split between training and test.
-- The test sets and the evaluation sample are excluded from training (`extras/splits.py`).
+- The evaluation sample (300 tickets, which every `main.py` run with up to 300 tickets draws from), the TEST, DEV and VAL sets, and **all their paraphrases** are excluded from training (`extras/splits.py`). That leaves 15,010 training tickets.
+- **Where to check it:**
+  - `models/topic_splits.json` lists the held-out ticket ids (`eval_sample`, `test`, `dev`, `val`) and the `training_pool`.
+  - `models/topic_clf.joblib` stores the ids it was trained on (`trained_ids`).
+  - `evaluate.py` repeats the check for every run (section "Separation from classifier training"). For the delivered runs: 0 of 250 tickets in training, 0 with a paraphrase there.
 - **Result on 120 held-out tickets:** 81.7% accuracy, macro-F1 0.81. On the 75% of tickets where the classifier is confident (p ≥ 0.7), it is 92% accurate; the rest goes to the LLM.
 
 ---
@@ -204,21 +216,23 @@ Retrain after changing the topic list in `config.py`, or if the saved model does
 ## 5. Evaluation and manual review
 
 ```bash
-python evaluate.py
+python evaluate.py                              # the newest run in outputs/
+python evaluate.py --n 250 --mode embedding     # outputs/test_250_embedding_triage_results.csv
+python evaluate.py --n 250 --mode classifier    # outputs/test_250_classifier_triage_results.csv
 ```
 
-This reads `outputs/triage_results.csv` and writes `outputs/evaluation_report.pdf` and `.txt`. They contain:
+This reads `outputs/test_<n>_<mode>_triage_results.csv` and writes `outputs/test_<n>_<mode>_evaluation_report.pdf` and `.txt`. They contain:
 - **Agent behaviour:** which tools decided, the number of LLM calls, escalations, needs-more-info cases.
 - **Topic vs. the rule topic** from type + tags.
 - **Urgency vs. the dataset priority.** These labels are noisy, so this is only a rough reference.
 - **Manual review results** and example decisions.
 
 **Manual review.**
-1. The first run of `evaluate.py` creates `outputs/manual_review_sample.csv` with 30 random tickets.
+1. The first evaluation of a run creates `outputs/test_<n>_<mode>_manual_review_sample.csv` with 30 random tickets. Each run has its own review file. Runs of the same size get the same 30 tickets, so methods can be compared ticket by ticket.
 2. Fill in the columns `missing_info_ok`, `topic_ok`, `urgency_ok`, `action_ok` with **`y` / `n`**. Check marks also work: `✓` / `✗`, `yes` / `no`, `1` / `0`. Add comments in `comment`.
-3. Run `evaluate.py` again: your answers are kept and appear in the PDF.
+3. Run `evaluate.py --n <n> --mode <mode>` again: your answers are kept and appear in the PDF.
 
-**Result of the delivered run (30 reviewed tickets):** topic 30/30, next action 29/30, urgency 29/30, missing-info decision 28/30.
+**Result of the delivered runs (the same 30 tickets reviewed in both):** topic 28/30, next action 29/30, urgency 29/30, missing-info decision 28/30, identical for both topic methods.
 
 ---
 
@@ -305,12 +319,19 @@ To use the optimised prompt in the agent, run the optimiser first, then set `TOP
 
 ## 9. Results in brief
 
-These are the results of the delivered run of 250 tickets. Details are in `docs/technical_report.pdf`.
+These are the results of the two delivered runs on the same 250 tickets. Details are in `docs/technical_report.pdf`.
 
-- **Robustness and cost:** 0 errors, about 2.2 LLM calls per ticket.
-- **Who decided the topic:** the classifier alone for 84% of tickets, the LLM for 15%.
-- **Topic vs. the rule topic:** 86% agreement (baseline 66%), and 96% where the classifier decided alone.
-- **Manual review (30 tickets):** topic 30/30, next action 29/30, urgency 29/30, missing info 28/30.
+| | Embeddings + LLM (default) | Classifier + LLM |
+|---|---|---|
+| Manual review, same 30 tickets: topic / action / urgency / missing info | 28 / 29 / 29 / 28 | 28 / 29 / 29 / 28 |
+| Errors | 0 | 0 |
+| Topic decided without the LLM | 60% | 84% |
+| LLM calls per ticket | 2.5 | 2.2 |
+| Measured time per ticket (not like-for-like, see section 3) | ~20 s | ~30 s |
+| Topic agrees with the rule topic (baseline 66%) | 70% | 86% |
+
+- **The classifier on its own test set:** 81.7% accuracy on 120 held-out tickets.
+- **Agreement is not correctness:** the classifier agrees more with the rule topic because it was trained to copy it. In the manual review, both methods score the same.
 - **Why priority is not a target:** it can't be learned reliably from the text (~43% on new tickets, against a 40% baseline). Urgency therefore stays an LLM decision with a keyword safety net, and no urgency model is trained.
 
 ## Limitations
@@ -318,7 +339,8 @@ These are the results of the delivered run of 250 tickets. Details are in `docs/
 - **Data:** IT support tickets interpreted as insurance tickets; synthetic, with many paraphrases; no true topic or urgency labels.
 - **Topic reference:** the topics are derived by a tag-based rule, so tickets with missing tags can be mislabelled. The LLM catches some of these.
 - **Language:** English only, although German is 43% of the data.
-- **Speed:** a 7B model on a CPU needs about 2 hours for 250 tickets.
+- **Speed:** a 7B model on a CPU needs about 1.5–2 hours for 250 tickets.
+- **Speed comparison:** the two methods have not been timed under equal conditions (an empty cache for both).
 
 ## Models and licenses
 

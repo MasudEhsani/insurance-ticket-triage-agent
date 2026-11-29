@@ -1,6 +1,6 @@
 # ticket_agent/llm.py
 # The single connection between the project and the local LLM (Ollama).
-# Every tool calls ask_llm_json(); nothing else in the project talks to Ollama.
+# Every tool calls ask_llm_json()
 #
 # Quick check that everything works (run from the main project folder):
 #   python -m ticket_agent.llm
@@ -18,8 +18,8 @@ class LLMError(RuntimeError):
     """Raised when the LLM cannot be reached or used."""
 
 
-# ---------------------------------------------------------------------------
-# 1) Health check: is Ollama running and is the model downloaded?
+# -----------------------------------------------------------------------
+# 1)check: is Ollama running and is the model downloaded?
 # ---------------------------------------------------------------------------
 def _installed_models() -> list[str]:
     """Names of all models pulled into Ollama, e.g. ['qwen2.5:7b']."""
@@ -59,8 +59,7 @@ def check_ollama(model: str = LLM_MODEL) -> None:
 
 # ---------------------------------------------------------------------------
 # 2) Answer cache: same model + same prompts -> same answer, stored on disk.
-#    Used for experiments (prompt optimisation, comparisons) so that reruns and
-#    interrupted runs never repeat a slow LLM call.
+#    Used for experiments (prompt optimisation, comparisons)
 # ---------------------------------------------------------------------------
 _cache_db = None
 

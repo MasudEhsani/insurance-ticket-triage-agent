@@ -2,11 +2,7 @@
 # Everything about getting tickets ready for the agent:
 #   1) text cleaning   2) loading + filtering + sampling the CSV
 #
-# Cleaning steps are based on what explore.py found in the data:
-#   - 740 English bodies contain a literal "\n" (backslash + n) as text
-#   - <br> is the only HTML tag in the data
-#   - placeholders like <tel_num>, <acc_num> are KEPT: the LLM understands them
-#   - 16% of subjects are empty
+
 import re
 
 import pandas as pd
@@ -15,7 +11,7 @@ REQUIRED = {"subject", "body", "language"}
 EVAL_COLUMNS = ["queue", "priority", "type"]   # labels: evaluation only, never input
 
 
-# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 # 1) Text cleaning
 # ---------------------------------------------------------------------------
 def clean_text(text) -> str:
@@ -42,7 +38,7 @@ def make_snippet(text: str, max_len: int = 800) -> str:
     return text if len(text) <= max_len else text[: max_len - 3] + "..."
 
 
-# ---------------------------------------------------------------------------
+# ----------------------------------------------------------------------
 # 2) Loading
 # ---------------------------------------------------------------------------
 def load_tickets(path, language="en", n=300, seed=42, stratify=True) -> pd.DataFrame:

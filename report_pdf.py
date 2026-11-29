@@ -1,5 +1,5 @@
 # report_pdf.py
-# Turns the numbers computed by evaluate.py into outputs/evaluation_report.pdf
+# Turns the numbers computed by evaluate.py into outputs/test_<n>_<mode>_evaluation_report.pdf
 # (charts with matplotlib, layout with reportlab). Not meant to be run directly.
 
 import tempfile
@@ -202,6 +202,19 @@ def build_pdf(r: dict, out_path: Path) -> Path:
         "from three sides: <b>what it did</b> (which tools decided), <b>agreement with the "
         "dataset's own IT labels</b> (a rough reference, always compared with a baseline), "
         "and a <b>manual review</b> of 30 random tickets.", BODY))
+
+    sep = r.get("separation", {})
+    if sep.get("available"):
+        ok = not (sep["exact"] or sep["paraphrases"])
+        add(Paragraph((                                  # numbers only, so no escaping needed
+            f"<b>Separation from classifier training:</b> {sep['exact']} of {sep['tickets']} tickets "
+            f"were in the training data, and {sep['paraphrases']} have a paraphrase there "
+            f"(cosine &gt;= {sep['threshold']}; closest training ticket: median "
+            f"{sep['median_similarity']}, highest {sep['max_similarity']}). "
+            + ("The topic results below are measured on unseen tickets."
+               if ok else "<b>Warning:</b> topic results on these tickets are optimistic.")
+            + " Ticket ids: models/topic_splits.json and trained_ids in models/topic_clf.joblib."),
+            BODY))
 
     # --- 1. behaviour --------------------------------------------------------
     add(Paragraph("1. Agent behaviour", H1))

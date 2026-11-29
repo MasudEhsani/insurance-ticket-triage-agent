@@ -4,7 +4,7 @@ title: "Insurance Support Ticket Triage Agent: Technical Document"
 
 # Insurance Support Ticket Triage Agent
 
-**Technical document.** A local agent (Ollama `qwen2.5:7b`, scikit-learn, sentence embeddings, Python) that reads support tickets and returns **topic, urgency, next action, missing information and notes**. It combines the technical design, the data and ML analysis and the evaluation of the final 250-ticket run. Code: `ticket_agent/` (core), `analysis/` (data analysis), `extras/` (classifier training, prompt optimisation).
+**Technical document.** A local agent (Ollama `qwen2.5:7b`, scikit-learn, sentence embeddings, Python) that reads support tickets and returns **topic, urgency, next action, missing information and notes**. It combines the technical design, the data and ML analysis, and the evaluation of two runs on the same 250 tickets: one with an embedding-based and one with a trained topic step. Code: `ticket_agent/` (core), `analysis/` (data analysis), `extras/` (classifier training, prompt optimisation).
 
 ## A. Problem understanding
 
@@ -28,7 +28,7 @@ title: "Insurance Support Ticket Triage Agent: Technical Document"
 
 ## B. Data and preprocessing
 
-**Subset.** The archive contains five overlapping versions of the same synthetic dataset. Only the newest, `aa_dataset-tickets-multi-lang-5-2-50-version.csv`, is used: 28,587 tickets, **16,338 of them English**. English only keeps prompts, evaluation and manual review reliable within the timebox. The batches were drawn **stratified by queue** (seed 42): 300 tickets for version 1, 250 for the final run.
+**Subset.** The archive contains five overlapping versions of the same synthetic dataset. Only the newest, `aa_dataset-tickets-multi-lang-5-2-50-version.csv`, is used: 28,587 tickets, **16,338 of them English**. English only keeps prompts, evaluation and manual review reliable within the timebox. The 250 evaluation tickets were drawn **stratified by queue** (seed 42); both topic variants were run on the same 250.
 
 **Fields.**
 
@@ -69,8 +69,9 @@ title: "Insurance Support Ticket Triage Agent: Technical Document"
 
 **Libraries and models** (all free and open source):
 
-- **Ollama + Qwen2.5-7B (Apache 2.0):** local, 4-bit, fits a laptop, reliable JSON output. **all-MiniLM-L6-v2** embeddings serve as a fallback when no classifier is trained.
-- **scikit-learn:** TF-IDF + logistic regression for topics: fast, transparent and the most accurate topic method tested. No agent framework: plain Python is simpler at this size.
+- **Ollama + Qwen2.5-7B (Apache 2.0):** local, 4-bit, fits a laptop, reliable JSON output.
+- **Two interchangeable first guesses for the topic** (`TOPIC_MODE` in `config.py`). **all-MiniLM-L6-v2** embeddings compare the ticket with short topic descriptions; this needs no training and is the default. A **scikit-learn** TF-IDF + logistic-regression classifier, trained on the rule topics (below), is included as a ready-to-use alternative.
+- No agent framework: plain Python is simpler at this size.
 
 **Orchestration.** The code decides the order and the shortcuts; the models do the language understanding:
 
@@ -89,9 +90,9 @@ LLM tool-calling (a ReAct loop) was rejected. The steps have a fixed natural ord
    - Fewer than 6 words → stop early with clarification questions (no LLM).
    - Otherwise the LLM judges whether the problem is clear; a missing ID alone does not count.
 2. **Topic: a cheap first guess, the LLM only when unsure.**
-   - The classifier predicts the topic. At probability ≥ 0.7 its answer is used directly (figure b).
-   - Otherwise the **LLM chooses between the classifier's top two topics**.
-   - An invalid LLM answer falls back to the classifier's guess, marked as uncertain.
+   - *Embeddings:* the ticket's similarity to each topic description. A clear winner (gap to the second topic ≥ 0.07) is used directly.
+   - *Classifier:* at probability ≥ 0.7 its answer is used directly (figure b).
+   - Otherwise the **LLM chooses between the top two topics**. An invalid LLM answer falls back to the first guess, marked as uncertain.
 3. **Urgency.** The LLM rates it; a data-derived **keyword safety net** ("outage" is labelled High 68% of the time vs. 39% overall) may only *raise* it.
 4. **Next action.** Business rules map topic + urgency to a team.
    - High urgency with topic confidence < 0.6 → supervisor.
@@ -105,7 +106,7 @@ LLM tool-calling (a ReAct loop) was rejected. The steps have a fixed natural ord
 4. Change → Policy / Contract (Technical for changes to IT systems);
 5. Request → Product / Service Information (Other for marketing).
 
-No ticket is labelled by hand and the CSV is not modified. The classifier learns these topics **from the text**, so it works on new tickets, which have no type or tags.
+No ticket is labelled by hand and the CSV is not modified. The classifier learns these topics **from the text**, so it works on new tickets, which have no type or tags. The rule topics also serve as an automatic reference for both variants.
 
 **Missing or unclear information.** The output sets `needs_more_info`, lists what is missing, and gives up to three questions (e.g. *"Which system is affected?"*). The next action becomes "Request more information from customer".
 
@@ -114,7 +115,7 @@ No ticket is labelled by hand and the CSV is not modified. The classifier learns
 | Step | Models (main method) | Rules (complement) |
 |---|---|---|
 | Missing info | LLM | very short tickets skip the LLM |
-| Topic | trained classifier; LLM (few-shot) when unsure | – |
+| Topic | embeddings or trained classifier; LLM (few-shot) when unsure | – |
 | Urgency | LLM | keywords may only raise it |
 | Next action | LLM for "Other" | topic + urgency → team (company policy) |
 
@@ -122,41 +123,40 @@ No ticket is labelled by hand and the CSV is not modified. The classifier learns
 
 **How it was tested.**
 
-1. **Per-tool self-tests** (`python -m ticket_agent.tools.<tool>`) with fixed scenarios:
-   - *normal*: "charged twice", "cannot log in";
-   - *very short or vague*: "Facing problems", the real ticket "Our system";
-   - *long or complex*: multi-issue tickets from the dataset;
-   - *urgent*: "critical outage, platform down, data loss";
-   - *out of scope*: "Do you offer internships?";
-   - *keyword trap*: "download the manual" must not match "down".
-
+1. **Per-tool self-tests** (`python -m ticket_agent.tools.<tool>`) with fixed scenarios: *normal* ("charged twice"), *very short or vague* (the real ticket "Our system"), *long or complex* (multi-issue tickets), *urgent* ("platform down, data loss"), *out of scope* ("Do you offer internships?") and a *keyword trap* ("download the manual" must not match "down").
 2. **Failure tests:** a stand-in LLM that returns invalid JSON, invented labels or nothing, and Ollama not running.
-3. **Batch runs:** version 1 (300 tickets, embedding topics) and the final run (250 tickets). Both were evaluated with `evaluate.py`.
-4. **Manual review:** 30 tickets from version 1.
-5. **Held-out tests:** 120 TEST tickets (20 per topic). These tickets and all their paraphrases were never used in training.
+3. **Classifier training and test.** 15,010 training tickets; a held-out **TEST set of 120 tickets** (20 per topic) for its own score. Training excludes the TEST set, the evaluation sample and every paraphrase of them (group split). Checked for both runs: no run ticket has a training ticket with cosine similarity ≥ 0.5. The ids are in `models/topic_splits.json`; `evaluate.py` repeats the check for every run.
+4. **Batch runs:** **two runs on the same 250 tickets**, one per topic variant, each evaluated with `evaluate.py`.
+5. **Manual review:** the **same 30 random tickets were reviewed in both runs**, so the two variants are compared ticket by ticket.
 
-**Results.**
+**Other checks.** *Classifier on TEST:* 81.7% accuracy, macro-F1 0.81 (guessing 0.17); F1 Billing 1.00, Policy 0.95, Information 0.87, Claims 0.76, Technical 0.69, Other 0.57. *Urgency vs. dataset priority:* 37% exact (baseline 39%), 87% within one level, as expected from noisy labels.
 
-| Check | Result |
-|---|---|
-| Final run: robustness and cost | **0 errors**; 2.2 LLM calls per ticket; 11% need more info; 1 escalation |
-| Final run: who decided the topic | the classifier alone for **84%** of tickets; the LLM for 15%; 1 LLM failure handled by the fallback |
-| Final run: topic vs. rule topic | **86%** agreement (baseline 66%); **96%** where the classifier decided alone |
-| Topic classifier on TEST | **81.7% accuracy, macro-F1 0.81** (guessing 0.17); F1 Billing 1.00, Policy 0.95, Information 0.87, Claims 0.76, Technical 0.69, Other 0.57 |
-| Earlier comparison (5-topic version, 100 tickets) | macro-F1: classifier **0.79**, LLM alone 0.60, embeddings 0.49 |
-| Final run: urgency vs. dataset priority | 37% exact (baseline 39%), **87% within one level**; low agreement is expected from noisy labels |
-| Manual review (version 1, 30 tickets) | action **30/30**, urgency **28/30**, missing-info decision **28/30**, topic **22/30** |
+**Results of the two runs.**
+
+| Same 250 tickets | Embeddings + LLM | Classifier + LLM |
+|---|---|---|
+| **Review, same 30 tickets:** topic / action / urgency / missing info | **28 / 29 / 29 / 28** of 30 | **28 / 29 / 29 / 28** of 30 |
+| Errors; needing more info | 0; 11% | 0; 11% |
+| Topic decided without the LLM | 60% | 84% |
+| LLM calls per ticket | 2.5 | 2.2 |
+| Measured time per ticket* | **~20 s** | ~30 s |
+| Agrees with rule topic (baseline 66%) | 70% | 86% |
+| Escalations to a supervisor | 16 (6%) | 1 |
+
+\* Not a like-for-like comparison: the embedding run came second, with the answer cache on, and reused saved LLM answers for the missing-info and urgency steps (urgency is identical in both runs).
 
 **What the results showed.**
 
-- **Information requests needed their own topic.** All 8 topic errors in the manual review were information requests called *Other*. That led to the sixth topic and to the classifier, which replaced the embedding step: in the comparison it scored 0.79 macro-F1 against 0.49 for embeddings.
-- **When the LLM disagrees with the rule, the LLM is often right.** On the 38 hard tickets it decided, its agreement with the rule is low (29%). But 12 of its 27 "disagreements" are tickets whose text describes a data breach while the ticket lacks the *Data Breach* tag. The LLM correctly says *Claims*; the rule's tag-based logic misses them.
-- **Prompt optimisation (hint only).** An automatic, OPRO-style prompt optimiser was also built and tested. In the 5-topic test it did not improve the LLM significantly (macro-F1 0.60 → 0.60). This supports using the classifier first and the LLM only as a second opinion.
+- **The embedding variant already works well.** Its topic score is 28/30, the same as the classifier's. It needs no training, so it is the default; the classifier can be switched on in `config.py`.
+- **The two variants make different topic errors.** Embeddings called a billing-tool update *Policy* and a processing delay *Other*; the classifier called a marketing-strategy request and a security breach *Technical*.
+- **Agreeing with the rule is not the same as being right.** The classifier agrees more with the rule (86% vs. 70%) because it was trained to copy it, mistakes included: the reviewer accepted 7 of the 9 review tickets where the embedding variant differed from the rule. A known rule gap: breaches in tickets without a *Data Breach* tag.
+- **Remaining errors are shared by both variants.** A disruption of a customer's whole system was rated Medium. Twice the agent asked for a product name that was already in the ticket.
+- **Prompt optimisation (hint only).** An OPRO-style prompt optimiser was also built and tested. It did not improve the LLM significantly (macro-F1 0.60 → 0.60), which supports using a cheap first guess and the LLM only as a second opinion.
 
 **Signals to track over time.**
 
 - **Quality:** human override rate (re-routed tickets, changed urgency); missed urgent cases ("High rated Low").
-- **Behaviour:** escalation and needs-more-info rates; re-contacts after an FAQ answer; share of tickets sent to the LLM; LLM fallback rate.
+- **Behaviour:** escalation and needs-more-info rates; re-contacts after an FAQ; LLM share and fallback rate.
 - **Cost and drift:** latency; topic and urgency distributions per week.
 
 ## F. Limitations and improvements
@@ -164,15 +164,14 @@ No ticket is labelled by hand and the CSV is not modified. The classifier learns
 **Limitations.**
 
 - **Data:** IT tickets interpreted as insurance tickets; synthetic, with many paraphrases; no true topic or urgency labels.
-- **Topic reference:** the rule uses tags, and missing tags cause errors (the breach tickets above). The classifier's 81.7% measures how well it copies the rule, not true accuracy.
-- **Urgency:** the safety net needs two keywords to raise to High (the one urgency error in the review).
+- **Topic reference:** the rule depends on tags, so missing tags cause errors (the breach tickets). The 81.7% measures how well the classifier copies the rule. The speed comparison of the two variants needs a rerun with an empty cache.
+- **Urgency and missing info:** whole-system disruptions can still be rated Medium; the missing-info check sometimes asks for details that are already given (2 of 30).
 - **Scope:** English only, although German is 43% of the data; ~12 s per LLM call on CPU.
-- **Testing:** the manual review covers 30 tickets from version 1; the final run has not been reviewed by hand yet; the scenario tests are scripted, not a pytest suite.
+- **Testing:** the same 30 reviewed tickets in both runs, by the developer rather than domain experts; scripted scenario tests, no pytest suite.
 
 **With two more weeks.**
 
-1. **Gold set:** about 300 tickets labelled blind by domain experts, to measure the rule, the classifier and the LLM against human truth.
-2. **Better topic labels:** use the LLM's text-based judgement, which caught the untagged breaches, to correct the rule topics before training.
-3. **Urgency:** a single strong keyword raises Medium to High; agents' corrections become labels, and the prompt optimiser is re-run on them.
-4. **Multilingual:** a multilingual classifier and prompts for German.
-5. **Deployment:** FastAPI in Docker; on AWS an EC2 GPU instance (vLLM), SQS for incoming tickets, CloudWatch dashboards for the signals in E.
+1. **Gold set:** ~300 tickets labelled blind by domain experts, to measure the rule and both topic variants, plus a timed comparison with an empty cache.
+2. **Better topic labels:** correct the rule topics with the LLM's text-based judgement (e.g. untagged breaches) before training.
+3. **Urgency and missing info:** "whole system" or one strong keyword raises Medium to High; better missing-info examples; agents' corrections as labels.
+4. **Multilingual and deployment:** German classifier and prompts; FastAPI in Docker on AWS (EC2 GPU with vLLM, SQS, CloudWatch dashboards for the signals in E).
