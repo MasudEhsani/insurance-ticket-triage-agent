@@ -9,4 +9,4 @@ matplotlib>=3.7
 reportlab>=4.0,<4.2         # newer versions need Python 3.10+
 
 # ---- topic classifier (core), analysis/ and extras/ -------------------------
-scikit-learn>=1.3           # also brings scipy and joblib
+scikit-learn==1.6.1         # same version the shipped classifier was saved with; also brings scipy and joblib

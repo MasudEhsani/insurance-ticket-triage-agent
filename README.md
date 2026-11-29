@@ -63,7 +63,7 @@ bash setup.sh                                 # venv, packages, LLM download, da
 source .Agent_assignement/bin/activate
 python -m ticket_agent.llm                    # check: Ollama is running and answers
 python main.py --n 20 --show 5                # quick test on 20 tickets
-python main.py --n 250                        # the delivered run (about 1.5–2 hours on CPU)
+python main.py --n 250                        # the delivered run (about 2 hours on CPU)
 python evaluate.py                            # evaluation report of the newest run (PDF)
 ```
 
@@ -166,7 +166,7 @@ The run:
 
 Each run gets its own files, so a quick test (`test_10_embedding_...`) never overwrites the delivered runs (`test_250_..._`). The prefix is set by `RUN_PREFIX` in `config.py`.
 
-**Runtime:** on a CPU, an LLM call takes about 12 s, and the agent makes 2.2–2.5 calls per ticket. The two delivered runs took about 20 s (embeddings) and 30 s (classifier) per ticket; the embedding run came second and reused cached LLM answers, so these times are not directly comparable. A GPU is much faster. If a run is interrupted, start it again: the cached answers make the finished tickets instant.
+**Runtime:** on a laptop CPU, an LLM call takes about 12 s, and the agent makes 2.2–2.5 calls per ticket. With no saved answers, that is about 30 s per ticket with the classifier and 32 s with embeddings, so 250 tickets take about 2 hours. A GPU is much faster. Answers are cached (`LLM_CACHE`), so a rerun of the same tickets is much faster (12–20 s per ticket), and an interrupted run resumes where it stopped. To time a method fairly, set `LLM_CACHE = False`.
 
 ### Output columns
 
@@ -327,7 +327,7 @@ These are the results of the two delivered runs on the same 250 tickets. Details
 | Errors | 0 | 0 |
 | Topic decided without the LLM | 60% | 84% |
 | LLM calls per ticket | 2.5 | 2.2 |
-| Measured time per ticket (not like-for-like, see section 3) | ~20 s | ~30 s |
+| Time per ticket, no saved answers (laptop CPU) | ~32 s | ~30 s |
 | Topic agrees with the rule topic (baseline 66%) | 70% | 86% |
 
 - **The classifier on its own test set:** 81.7% accuracy on 120 held-out tickets.
@@ -339,8 +339,7 @@ These are the results of the two delivered runs on the same 250 tickets. Details
 - **Data:** IT support tickets interpreted as insurance tickets; synthetic, with many paraphrases; no true topic or urgency labels.
 - **Topic reference:** the topics are derived by a tag-based rule, so tickets with missing tags can be mislabelled. The LLM catches some of these.
 - **Language:** English only, although German is 43% of the data.
-- **Speed:** a 7B model on a CPU needs about 1.5–2 hours for 250 tickets.
-- **Speed comparison:** the two methods have not been timed under equal conditions (an empty cache for both).
+- **Speed:** a 7B model on a CPU needs about 2 hours for 250 tickets. The two timings come from runs of different sizes (250 and 20 tickets).
 
 ## Models and licenses
 

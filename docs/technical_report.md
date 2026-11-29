@@ -125,7 +125,12 @@ No ticket is labelled by hand and the CSV is not modified. The classifier learns
 
 1. **Per-tool self-tests** (`python -m ticket_agent.tools.<tool>`) with fixed scenarios: *normal* ("charged twice"), *very short or vague* (the real ticket "Our system"), *long or complex* (multi-issue tickets), *urgent* ("platform down, data loss"), *out of scope* ("Do you offer internships?") and a *keyword trap* ("download the manual" must not match "down").
 2. **Failure tests:** a stand-in LLM that returns invalid JSON, invented labels or nothing, and Ollama not running.
-3. **Classifier training and test.** 15,010 training tickets; a held-out **TEST set of 120 tickets** (20 per topic) for its own score. Training excludes the TEST set, the evaluation sample and every paraphrase of them (group split). Checked for both runs: no run ticket has a training ticket with cosine similarity ≥ 0.5. The ids are in `models/topic_splits.json`; `evaluate.py` repeats the check for every run.
+3. **Held-out data.** The 16,338 English tickets are split into separate parts (group split: a ticket and its paraphrases always stay in the same part):
+   - **15,010 training tickets** for the classifier;
+   - a **TEST set of 120 tickets** (20 per topic) that scores the classifier alone;
+   - an **evaluation sample of 300 tickets** for the end-to-end runs; the **250 run tickets** come from it.
+
+   Neither held-out part, nor any paraphrase of them, was used in training. For both runs: no run ticket has a training ticket with cosine similarity ≥ 0.5 (ids in `models/topic_splits.json`; `evaluate.py` repeats the check).
 4. **Batch runs:** **two runs on the same 250 tickets**, one per topic variant, each evaluated with `evaluate.py`.
 5. **Manual review:** the **same 30 random tickets were reviewed in both runs**, so the two variants are compared ticket by ticket.
 
@@ -139,11 +144,11 @@ No ticket is labelled by hand and the CSV is not modified. The classifier learns
 | Errors; needing more info | 0; 11% | 0; 11% |
 | Topic decided without the LLM | 60% | 84% |
 | LLM calls per ticket | 2.5 | 2.2 |
-| Measured time per ticket* | **~20 s** | ~30 s |
+| Time per ticket, empty cache* | ~32 s | **~30 s** |
 | Agrees with rule topic (baseline 66%) | 70% | 86% |
 | Escalations to a supervisor | 16 (6%) | 1 |
 
-\* Not a like-for-like comparison: the embedding run came second, with the answer cache on, and reused saved LLM answers for the missing-info and urgency steps (urgency is identical in both runs).
+\* On a laptop CPU, measured with no saved LLM answers: classifier on its 250-ticket run, embeddings on a 20-ticket run of a fresh install. The classifier is slightly faster because fewer tickets need the LLM. With the answer cache filled by an earlier run, reruns take 12–20 s per ticket.
 
 **What the results showed.**
 
@@ -164,14 +169,14 @@ No ticket is labelled by hand and the CSV is not modified. The classifier learns
 **Limitations.**
 
 - **Data:** IT tickets interpreted as insurance tickets; synthetic, with many paraphrases; no true topic or urgency labels.
-- **Topic reference:** the rule depends on tags, so missing tags cause errors (the breach tickets). The 81.7% measures how well the classifier copies the rule. The speed comparison of the two variants needs a rerun with an empty cache.
+- **Topic reference:** the rule depends on tags, so missing tags cause errors (the breach tickets). The 81.7% measures how well the classifier copies the rule. The speed comparison uses runs of different sizes.
 - **Urgency and missing info:** whole-system disruptions can still be rated Medium; the missing-info check sometimes asks for details that are already given (2 of 30).
 - **Scope:** English only, although German is 43% of the data; ~12 s per LLM call on CPU.
 - **Testing:** the same 30 reviewed tickets in both runs, by the developer rather than domain experts; scripted scenario tests, no pytest suite.
 
 **With two more weeks.**
 
-1. **Gold set:** ~300 tickets labelled blind by domain experts, to measure the rule and both topic variants, plus a timed comparison with an empty cache.
+1. **Gold set:** ~300 tickets labelled blind by domain experts, to measure the rule and both topic variants.
 2. **Better topic labels:** correct the rule topics with the LLM's text-based judgement (e.g. untagged breaches) before training.
 3. **Urgency and missing info:** "whole system" or one strong keyword raises Medium to High; better missing-info examples; agents' corrections as labels.
 4. **Multilingual and deployment:** German classifier and prompts; FastAPI in Docker on AWS (EC2 GPU with vLLM, SQS, CloudWatch dashboards for the signals in E).
